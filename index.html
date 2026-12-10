@@ -63,10 +63,11 @@
         </label>
         <button type="button" class="text-btn danger small" id="photo-remove" hidden>Fjern bilde</button>
 
-        <label class="btn scan-btn" for="scan-input">
+        <button type="button" class="btn scan-btn" id="scan-btn">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6"/></svg>
-          Les etikett automatisk
-        </label>
+          <span id="scan-btn-text">Ta bilde av etiketten</span>
+        </button>
+        <label class="text-btn small scan-other" for="scan-input" id="scan-other" hidden>Eller ta et eget bilde av etiketten</label>
         <input type="file" accept="image/*" id="scan-input" hidden>
         <div class="scan-status" id="scan-status" hidden>
           <div class="bar"><span id="scan-bar"></span></div>

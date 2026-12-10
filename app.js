@@ -403,28 +403,48 @@ function markAuto(el) {
 }
 const fmtShortDate = iso => fromISO(iso).toLocaleDateString('nb-NO', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
-scan.input.addEventListener('change', async () => {
-  const file = scan.input.files[0];
-  scan.input.value = '';
-  if (!file) return;
+let scanToken = 0; // hindrer at en gammel lesing fyller inn i et nytt skjema
+
+/** Leser teksten i et bilde (originalfil eller lagret bilde) og fyller inn feltene */
+async function readLabel(source) {
+  const token = ++scanToken;
   resetScan();
   scan.box.hidden = false;
   scan.details.hidden = true;
   scan.bar.style.width = '0';
-  scan.msg.textContent = 'Gjør klar …';
+  scan.msg.textContent = 'Leser teksten i bildet …';
   try {
-    // Bruk etikettbildet som varebilde hvis det ikke finnes et fra før
-    if (!draftPhoto) showPhoto(await shrinkImage(file));
-    const big = await shrinkImage(file, 2000);
+    const big = await shrinkImage(source, 2000);
     const result = await LabelReader.recognizeLabel(big, (label, p) => {
+      if (token !== scanToken) return;
       scan.msg.textContent = `${label} … ${Math.round((p || 0) * 100)} %`;
       scan.bar.style.width = `${Math.round((p || 0) * 100)}%`;
     });
-    applyLabel(LabelReader.parseLabel(result));
+    if (token === scanToken && form.sheet.open) applyLabel(LabelReader.parseLabel(result));
   } catch (err) {
-    scan.box.className = 'scan-status done none';
-    scan.msg.textContent = err.message || 'Noe gikk galt under lesingen.';
+    if (token === scanToken) {
+      scan.box.className = 'scan-status done none';
+      scan.msg.textContent = err.message || 'Noe gikk galt under lesingen.';
+    }
   }
+}
+
+// Knappen leser bildet som allerede er tatt; uten bilde åpnes kameraet
+$('#scan-btn').onclick = () => {
+  if (draftPhoto) readLabel(draftSource || draftPhoto);
+  else scan.input.click();
+};
+
+// Eget bilde av etiketten (f.eks. baksiden av pakken)
+scan.input.addEventListener('change', async () => {
+  const file = scan.input.files[0];
+  scan.input.value = '';
+  if (!file) return;
+  // Bruk etikettbildet som varebilde hvis det ikke finnes et fra før
+  if (!draftPhoto) {
+    try { showPhoto(await shrinkImage(file), file); } catch { /* lesingen under gir feilmelding */ }
+  }
+  readLabel(file);
 });
 
 function applyLabel(info) {
@@ -482,8 +502,13 @@ function applyLabel(info) {
   }
 }
 
-function showPhoto(blob) {
+let draftSource = null; // originalfilen (full oppløsning) til bildet som nettopp ble tatt
+
+function showPhoto(blob, original = null) {
   draftPhoto = blob;
+  draftSource = original;
+  $('#scan-btn-text').textContent = blob ? 'Les teksten i bildet' : 'Ta bilde av etiketten';
+  $('#scan-other').hidden = !blob;
   if (form.preview.src.startsWith('blob:')) URL.revokeObjectURL(form.preview.src);
   if (blob) {
     form.preview.src = URL.createObjectURL(blob);
@@ -504,10 +529,13 @@ form.photoInput.addEventListener('change', async () => {
   form.photoInput.value = '';
   if (!file) return;
   try {
-    showPhoto(await shrinkImage(file));
+    showPhoto(await shrinkImage(file), file);
   } catch {
     toast('Klarte ikke å lese bildet');
+    return;
   }
+  // Les teksten i bildet automatisk for nye varer (fyller bare tomme felt)
+  if (!editing) readLabel(file);
 });
 form.remove.onclick = () => showPhoto(null);
 
@@ -528,6 +556,7 @@ function openEditor(item = null) {
   form.notes.value = item?.notes || '';
   showPhoto(item?.photo || null);
   resetScan();
+  scanToken++; // glem eventuell lesing fra forrige skjema
   if (item) { form.useby.value = item.useBy; updateUsebyHint(); } else recalcUseBy();
   openSheet(form.sheet);
 }

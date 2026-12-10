@@ -270,3 +270,4 @@ dialog.sheet.small .sheet-head { padding-top: 10px; border-radius: 16px 16px 0 0
 .scan-status details { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .scan-status pre { white-space: pre-wrap; font: 12px/1.4 ui-monospace, Menlo, monospace; max-height: 180px; overflow: auto; margin: 6px 0 0; color: var(--text); }
 .field .autofilled, .cat-grid.autofilled .cat[aria-pressed="true"] { background: var(--ok-soft); border-color: var(--ok); }
+.scan-other { cursor: pointer; text-align: center; }

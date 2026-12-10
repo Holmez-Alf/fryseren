@@ -63,7 +63,15 @@ const DATE_KEYWORDS = {
 };
 
 // Ord som tyder på at en linje IKKE er produktnavnet
-const NOT_NAME = /ingrediens|næring|naering|energi|fett|karbohydrat|protein|salt|oppbevar|tilberedning|holdbar|best\s*f|pakket|netto|vekt|pris|kilopris|kr\b|kj\b|kcal|ean|produsent|produsert|importert|norge|norway|www\.|\.no\b|@|tlf|kunde|allergen|inneholder|kan inneholde|varmebehandl|forbruks|temperatur|°c|-18|frys|lot\b|batch|art\.?nr|sammensetning|opprinnelse/i;
+// Korte ord sjekkes som hele ord. \b forstår ikke æ, ø og å (i «KJØTTDEIG» ville «kj» slått til),
+// derfor brukes Unicode-bokstavklasser som ordgrense.
+const NOT_NAME = new RegExp(
+  'ingrediens|næring|naering|energi|karbohydrat|protein|oppbevar|tilberedning|holdbar|best\\s*f|pakket|netto|vekt|pris'
+  + '|produsent|produsert|importert|www\\.|\\.no|@|allergen|inneholder|varmebehandl|forbruks|temperatur|°c|-18'
+  + '|art\\.?nr|sammensetning|opprinnelse'
+  + '|(?<![\\p{L}\\p{N}])(?:fett|salt|kr|kj|kcal|ean|norge|norway|tlf|kunde|lot|batch|frys|fryses|fryst)(?![\\p{L}\\p{N}])',
+  'iu'
+);
 
 function parseDateToken(s) {
   // 12.03.27 · 12.03.2027 · 12/3-27 · 12-03-2027 · 2027-03-12
