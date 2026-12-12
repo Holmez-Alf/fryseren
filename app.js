@@ -597,6 +597,7 @@ function openDetail(id) {
     ${item.usedAt ? `
       <button class="btn primary" id="d-restore">Legg tilbake i fryseren</button>
     ` : `
+      <button class="btn cook-btn" id="d-cook">🍳 Hva kan jeg lage med dette?</button>
       <div class="btn-row">
         <button class="btn" id="d-take">Ta ut noe</button>
         <button class="btn primary" id="d-used">Brukt opp</button>
@@ -607,6 +608,7 @@ function openDetail(id) {
   `;
   const body = $('#detail-body');
   body.querySelector('#d-used')?.addEventListener('click', () => markUsed(item));
+  body.querySelector('#d-cook')?.addEventListener('click', () => cookWith(item.id)); // cook.js
   body.querySelector('#d-take')?.addEventListener('click', () => openTake(item));
   body.querySelector('#d-calendar')?.addEventListener('click', () => downloadICS([item], `fryseren-${slug(item.name)}.ics`));
   body.querySelector('#d-restore')?.addEventListener('click', async () => {

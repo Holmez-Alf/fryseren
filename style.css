@@ -381,3 +381,4 @@ dialog.sheet.small .sheet-head { padding-top: 10px; border-radius: 16px 16px 0 0
 
 .key-status { margin: 0 0 4px; font-size: 14px; color: var(--muted); }
 .key-status.on { color: var(--ok); font-weight: 600; }
+.btn.cook-btn { background: linear-gradient(135deg, #e8743b, #c2410c); color: #fff; border: 0; }

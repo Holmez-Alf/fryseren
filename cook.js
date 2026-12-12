@@ -36,6 +36,15 @@ function openCook() {
 }
 $('#cook-cta').onclick = openCook;
 
+// Fra detaljvisningen: hopp rett til forslag med denne ene varen valgt.
+// Forslagene legger seg over varen, så «Lukk» tar deg tilbake dit.
+function cookWith(id) {
+  cook.selected = new Set([id]);
+  cook.seen = [];
+  openSheet(cook.sheet);
+  findDishes();
+}
+
 cook.back.onclick = () => {
   if (cook.view === 'recipe') showResults();
   else if (cook.view === 'results') { cook.token++; showPick(); }
