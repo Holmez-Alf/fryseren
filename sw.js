@@ -1,5 +1,5 @@
 // Offline-støtte: henter alltid nyeste versjon når det er nett, og bruker lagret kopi når det ikke er det.
-const CACHE = 'fryseren-v10';
+const CACHE = 'fryseren-v12';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'label.js', 'recipes.js', 'cook.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 

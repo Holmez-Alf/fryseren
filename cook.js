@@ -123,7 +123,7 @@ async function findDishes() {
 function showLoading(ai) {
   setView('results', 'Forslag', 'Råvarer');
   cook.body.innerHTML = `
-    <p class="cook-lead">${ai ? 'Claude leter på MatPrat etter tre retter til deg … Det kan ta et halvt minutt.' : 'Finner forslag …'}</p>
+    <p class="cook-lead">${ai ? `Claude leter på ${sourceNames()} etter tre retter til deg … Det kan ta et halvt minutt.` : 'Finner forslag …'}</p>
     ${'<div class="dish-card skeleton"><div class="dish-img"></div><div class="dish-text"><span></span><span></span></div></div>'.repeat(3)}`;
   cook.footer.innerHTML = '';
 }
@@ -143,15 +143,15 @@ function showResults() {
     <p class="cook-lead">Med ${escapeHTML(listNames(names))}</p>
     ${cook.dishes.map((d, i) => `
       <button type="button" class="dish-card" data-i="${i}">
-        <div class="dish-img" data-img="${d.img === false ? '' : escapeHTML(d.img || d.name)}"><span>${d.emoji || '🍽️'}</span></div>
+        <div class="dish-img" data-img="${d.img === false ? '' : escapeHTML(d.img || d.name)}"${d.photo ? ` data-photo="${escapeHTML(d.photo)}"` : ''}><span>${d.emoji || '🍽️'}</span></div>
         <div class="dish-text">
           <span class="dish-name">${escapeHTML(d.name)}</span>
           <span class="dish-desc">${escapeHTML(d.desc)}</span>
-          <span class="dish-meta">⏱ ${escapeHTML(d.time)}${d.usesNames?.length ? ` · Bruker ${escapeHTML(listNames(d.usesNames))}` : ''}${d.url ? ' · <span class="mp-tag">MatPrat</span>' : ''}</span>
+          <span class="dish-meta">⏱ ${escapeHTML(d.time)}${d.usesNames?.length ? ` · Bruker ${escapeHTML(listNames(d.usesNames))}` : ''}${d.source ? ` · <span class="mp-tag">${escapeHTML(d.source)}</span>` : ''}</span>
         </div>
       </button>`).join('')}
     ${matpratLink(names.join(' '), `Flere oppskrifter med ${listNames(names)} på MatPrat`)}
-    <p class="cook-source">${cook.source === 'ai' ? (cook.dishes.some(d => d.url) ? '✨ Valgt av Claude fra MatPrat' : '✨ Forslag laget av Claude') : '📖 Fra appens oppskrifter'} · Bilder fra Wikipedia</p>`;
+    <p class="cook-source">${cook.source === 'ai' ? (usedSources(cook.dishes) ? `✨ Valgt av Claude fra ${usedSources(cook.dishes)}` : '✨ Forslag laget av Claude') : '📖 Fra appens oppskrifter'} · ${imageCredit(cook.dishes)}</p>`;
   cook.body.querySelectorAll('.dish-card').forEach(b => b.onclick = () => showRecipe(cook.dishes[+b.dataset.i]));
   loadImages(cook.body);
   cook.footer.innerHTML = `<button type="button" class="btn primary" id="cook-more">🔄 Nytt utvalg</button>`;
@@ -168,12 +168,12 @@ function showRecipe(dish) {
     return (c && cats.has(c)) || selectedItems().some(i => ing.toLowerCase().includes(i.name.toLowerCase()));
   };
   cook.body.innerHTML = `
-    <div class="dish-img hero" data-img="${dish.img === false ? '' : escapeHTML(dish.img || dish.name)}"><span>${dish.emoji || '🍽️'}</span></div>
+    <div class="dish-img hero" data-img="${dish.img === false ? '' : escapeHTML(dish.img || dish.name)}"${dish.photo ? ` data-photo="${escapeHTML(dish.photo)}"` : ''}><span>${dish.emoji || '🍽️'}</span></div>
     <h2 class="recipe-title">${escapeHTML(dish.name)}</h2>
     <p class="recipe-desc">${escapeHTML(dish.desc)}</p>
     <p class="recipe-meta">⏱ ${escapeHTML(dish.time)}${dish.url ? '' : ' · 4 porsjoner'}</p>
     ${dish.url
-      ? `<a class="mp-link main" href="${escapeHTML(dish.url)}" target="_blank" rel="noopener">Les hele oppskriften på MatPrat<span aria-hidden="true">↗</span></a>`
+      ? `<a class="mp-link main" href="${escapeHTML(dish.url)}" target="_blank" rel="noopener">Les hele oppskriften på ${escapeHTML(dish.source || 'nettstedet')}<span aria-hidden="true">↗</span></a>`
       : ''}
     <h3 class="recipe-h">Ingredienser</h3>
     <ul class="recipe-ing">${dish.ingredients.map(ing => `<li class="${fromFreezer(ing) ? 'have' : ''}">${escapeHTML(ing)}${fromFreezer(ing) ? '<span class="have-tag">❄️ I fryseren</span>' : ''}</li>`).join('')}</ul>
@@ -205,8 +205,8 @@ function localDishes() {
   }));
 }
 
-/* ---------------- AI (Claude) med oppskrifter fra MatPrat ---------------- */
-// Claude søker på matprat.no, velger tre ekte oppskrifter og leverer dem gjennom verktøyet «vis_forslag».
+/* ---------------- AI (Claude) med oppskrifter fra nettet ---------------- */
+// Claude søker på MatPrat, Allrecipes og Smitten Kitchen, velger tre ekte oppskrifter og leverer dem gjennom verktøyet «vis_forslag».
 // Et eget verktøy (i stedet for JSON-svar) fordi nettsøk legger kildehenvisninger i vanlig tekst.
 const DISH_TOOL = {
   name: 'vis_forslag',
@@ -225,12 +225,13 @@ const DISH_TOOL = {
             tid: { type: 'string' },
             emoji: { type: 'string' },
             bildesok: { type: 'string' },
-            matprat_url: { type: 'string' },
+            kilde_url: { type: 'string' },
+            bilde_url: { type: 'string' },
             bruker: { type: 'array', items: { type: 'string' } },
             ingredienser: { type: 'array', items: { type: 'string' } },
             fremgangsmate: { type: 'array', items: { type: 'string' } },
           },
-          required: ['navn', 'beskrivelse', 'tid', 'emoji', 'bildesok', 'matprat_url', 'bruker', 'ingredienser', 'fremgangsmate'],
+          required: ['navn', 'beskrivelse', 'tid', 'emoji', 'bildesok', 'kilde_url', 'bilde_url', 'bruker', 'ingredienser', 'fremgangsmate'],
           additionalProperties: false,
         },
       },
@@ -270,8 +271,38 @@ async function callClaude(body) {
   return res.json();
 }
 
-// Bare ekte MatPrat-adresser blir til lenker
-const cleanMatpratURL = u => /^https:\/\/(www\.)?matprat\.no\/[^\s"'<>]*$/i.test(String(u || '').trim()) ? String(u).trim() : '';
+// Nettstedene Claude henter oppskrifter fra
+const SOURCES = [
+  { host: 'matprat.no', name: 'MatPrat' },
+  { host: 'allrecipes.com', name: 'Allrecipes' },
+  { host: 'smittenkitchen.com', name: 'Smitten Kitchen' },
+];
+const SOURCE_DOMAINS = SOURCES.map(s => s.host);
+const hostOf = u => { try { return new URL(u).hostname.toLowerCase(); } catch { return ''; } };
+const sourceOf = u => {
+  const h = hostOf(u);
+  return SOURCES.find(s => h === s.host || h.endsWith('.' + s.host)) || null;
+};
+// Bare https-adresser på et av nettstedene blir til lenker
+const cleanSourceURL = u => {
+  const s = String(u || '').trim();
+  return s.startsWith('https://') && sourceOf(s) && !/[\s"'<>]/.test(s) ? s : '';
+};
+// Bilder godtas bare fra nettstedenes egne bildeservere
+const cleanSourceImage = u => {
+  const s = String(u || '').trim().replace(/&#0?38;|&amp;/g, '&');
+  const mp = s.match(/^https:\/\/images\.matprat\.no\/([a-z0-9]+)/i);
+  if (mp) return `https://images.matprat.no/${mp[1]}-normal/710`; // fast størrelse, 710 px bred
+  if (/[\s"'<>]/.test(s)) return '';
+  if (/^https:\/\/www\.allrecipes\.com\/thmb\//i.test(s)) return s;
+  if (/^https:\/\/i[0-3]\.wp\.com\/smittenkitchen\.com\/wp-content\//i.test(s)) return s;
+  if (/^https:\/\/smittenkitchen\.com\/wp-content\//i.test(s)) return s;
+  return '';
+};
+const sourceNames = () => {
+  const n = SOURCES.map(s => s.name);
+  return n.slice(0, -1).join(', ') + ' og ' + n.at(-1);
+};
 
 async function aiDishes(avoid) {
   const items = selectedItems();
@@ -280,20 +311,22 @@ async function aiDishes(avoid) {
     'Jeg har disse råvarene i fryseren og vil lage middag:',
     list,
     '',
-    'Finn tre ulike oppskrifter på matprat.no der minst én av disse råvarene er en hovedingrediens. Søk på MatPrat, og åpne oppskriftssidene for å få med riktige ingredienser og mengder. Velg realistiske hverdagsretter som gjerne varierer i stil og tilberedning. Vanlige basisvarer (løk, hvitløk, krydder, olje, smør, melk, fløte, egg, mel, pasta, ris, poteter) kan regnes som tilgjengelige.',
-    'Finner du ikke tre gode treff på MatPrat, fyll opp med egne forslag og la matprat_url være tom for dem.',
+    `Finn tre ulike oppskrifter der minst én av disse råvarene er en hovedingrediens. Søk på disse nettstedene: ${SOURCES.map(s => `${s.name} (${s.host})`).join(', ')}. Bland gjerne kildene, men velg det som passer best. Åpne oppskriftssidene for å få med riktige ingredienser og mengder. Velg realistiske retter for en vanlig hverdag hjemme, som gjerne varierer i stil og tilberedning. Vanlige basisvarer (løk, hvitløk, krydder, olje, smør, melk, fløte, egg, mel, pasta, ris, poteter) kan regnes som tilgjengelige.`,
+    'Oppskrifter fra engelske nettsteder skal oversettes til norsk bokmål. Gjør om mål til det vi bruker i Norge: cups og spiseskjeer til dl, ss og ts, ounces og pounds til gram, Fahrenheit til Celsius. Bruk norske navn på ingredienser og varer man får kjøpt i Norge.',
+    'Finner du ikke tre gode treff, fyll opp med egne forslag og la kilde_url og bilde_url være tomme for dem.',
     avoid.length ? `Ikke foreslå disse, dem har jeg allerede sett: ${avoid.join(', ')}.` : '',
     '',
     'Kall til slutt verktøyet vis_forslag med de tre rettene. For hver rett:',
-    '- navn: rettens navn på norsk, slik MatPrat kaller den',
+    '- navn: rettens navn på norsk (oversatt hvis oppskriften er engelsk)',
     '- beskrivelse: én kort setning med egne ord, høyst 15 ord',
     '- tid: total tid, f.eks. «30 min»',
     '- emoji: én emoji som passer til retten',
-    '- bildesok: rettens vanlige navn på engelsk, slik det heter på engelsk Wikipedia (brukes til å finne et bilde)',
-    '- matprat_url: full adresse til oppskriften på matprat.no, eller tom tekst',
+    '- bildesok: rettens vanlige navn på engelsk, slik det heter på engelsk Wikipedia (reserve hvis bildet fra oppskriften mangler)',
+    '- kilde_url: full adresse til oppskriften på nettstedet, eller tom tekst',
+    '- bilde_url: adressen til hovedbildet av retten på oppskriftssiden, eller tom tekst hvis du ikke finner den',
     '- bruker: hvilke av mine råvarer retten bruker, skrevet nøyaktig slik jeg skrev dem',
-    '- ingredienser: ingrediensliste med mengder, slik oppskriften oppgir dem',
-    '- fremgangsmate: 4–7 korte steg skrevet med egne ord (ikke kopier teksten fra MatPrat)',
+    '- ingredienser: ingrediensliste med mengder i norske mål',
+    '- fremgangsmate: 4–7 korte steg skrevet med egne ord på norsk (ikke kopier teksten fra nettstedet)',
   ].filter(Boolean).join('\n');
 
   const messages = [{ role: 'user', content: prompt }];
@@ -304,11 +337,11 @@ async function aiDishes(avoid) {
       model: 'claude-opus-5-5',
       max_tokens: 16000,
       fallbacks: 'default',
-      system: 'Du er en erfaren hjemmekokk som finner hverdagsmiddager på MatPrat (matprat.no) til en norsk husholdning. Svar alltid på norsk bokmål.',
+      system: `Du er en erfaren hjemmekokk som finner middagsoppskrifter på ${sourceNames()} til en norsk husholdning. Svar alltid på norsk bokmål.`,
       output_config: { effort: 'low' }, // enkle forslag – rask respons er viktigere enn dyp resonnering
       tools: [
-        { type: 'web_search_20260318', name: 'web_search', max_uses: 4, allowed_domains: ['matprat.no'], user_location: { type: 'approximate', country: 'NO' } },
-        { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4, allowed_domains: ['matprat.no'] },
+        { type: 'web_search_20260318', name: 'web_search', max_uses: 4, allowed_domains: SOURCE_DOMAINS, user_location: { type: 'approximate', country: 'NO' } },
+        { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4, allowed_domains: SOURCE_DOMAINS },
         DISH_TOOL,
       ],
       tool_choice: { type: 'auto' },
@@ -325,7 +358,9 @@ async function aiDishes(avoid) {
       return retter.map(r => ({
         name: String(r.navn), desc: String(r.beskrivelse), time: String(r.tid), emoji: String(r.emoji || '🍽️'),
         img: String(r.bildesok || r.navn),
-        url: cleanMatpratURL(r.matprat_url),
+        url: cleanSourceURL(r.kilde_url),
+        source: sourceOf(cleanSourceURL(r.kilde_url))?.name || '',
+        photo: cleanSourceImage(r.bilde_url),
         usesNames: (r.bruker || []).map(String),
         ingredients: (r.ingredienser || []).map(String),
         steps: (r.fremgangsmate || []).map(String),
@@ -365,15 +400,36 @@ async function dishImage(term) {
   }
 }
 
+// Last et bilde; svarer true hvis det lyktes
+const tryImage = (el, src) => new Promise(resolve => {
+  const img = new Image();
+  img.onload = () => { el.style.backgroundImage = `url("${src}")`; el.classList.add('loaded'); resolve(true); };
+  img.onerror = () => resolve(false);
+  img.src = src;
+});
+
+// Bildet fra oppskriften brukes først. Mangler det, eller lastes det ikke, hentes et fra Wikipedia.
 function loadImages(root) {
   root.querySelectorAll('.dish-img[data-img]').forEach(async el => {
+    if (el.dataset.photo && await tryImage(el, el.dataset.photo)) return;
     if (!el.dataset.img) return;
     const src = await dishImage(el.dataset.img);
-    if (!src) return;
-    const img = new Image();
-    img.onload = () => { el.style.backgroundImage = `url("${src}")`; el.classList.add('loaded'); };
-    img.src = src;
+    if (src) tryImage(el, src);
   });
+}
+
+// «MatPrat og Allrecipes» – nettstedene som faktisk er brukt i forslagene
+const joinNames = names => {
+  const n = [...new Set(names.filter(Boolean))];
+  return n.length < 2 ? (n[0] || '') : n.slice(0, -1).join(', ') + ' og ' + n.at(-1);
+};
+const usedSources = dishes => joinNames(dishes.map(d => d.source));
+
+function imageCredit(dishes) {
+  const withPhoto = dishes.filter(d => d.photo);
+  const names = withPhoto.map(d => d.source || 'nettstedet');
+  if (withPhoto.length < dishes.length) names.push('Wikipedia');
+  return 'Bilder fra ' + joinNames(names);
 }
 
 /* ---------------- Innstillinger: API-nøkkel ---------------- */
