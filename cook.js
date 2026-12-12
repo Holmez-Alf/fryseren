@@ -104,13 +104,14 @@ async function findDishes() {
   const useAI = !!getApiKey();
   showLoading(useAI);
   let dishes = null;
+  cook.error = '';
   if (useAI) {
     try {
       dishes = await aiDishes(cook.seen);
       cook.source = 'ai';
     } catch (err) {
       if (token !== cook.token) return;
-      toast(`${err.message} Viser appens egne oppskrifter i stedet.`);
+      cook.error = err.message;
     }
   }
   if (token !== cook.token) return;
@@ -151,6 +152,7 @@ function showResults() {
         </div>
       </button>`).join('')}
     ${matpratLink(names.join(' '), `Flere oppskrifter med ${listNames(names)} på MatPrat`)}
+    ${cook.error ? `<p class="cook-error">⚠️ Fikk ikke forslag fra Claude: ${escapeHTML(cook.error)}<br>Viser appens egne oppskrifter i stedet.</p>` : ''}
     <p class="cook-source">${cook.source === 'ai' ? (usedSources(cook.dishes) ? `✨ Valgt av Claude fra ${usedSources(cook.dishes)}` : '✨ Forslag laget av Claude') : '📖 Fra appens oppskrifter'} · ${imageCredit(cook.dishes)}</p>`;
   cook.body.querySelectorAll('.dish-card').forEach(b => b.onclick = () => showRecipe(cook.dishes[+b.dataset.i]));
   loadImages(cook.body);
@@ -266,7 +268,10 @@ async function callClaude(body) {
     if (res.status === 429) throw new Error('For mange forespørsler akkurat nå.');
     if (res.status >= 500) throw new Error('Claude er opptatt akkurat nå.');
     const detail = await res.json().then(d => d?.error?.message || '').catch(() => '');
-    throw new Error(`Claude svarte med en feil (${res.status}${detail ? ': ' + detail.slice(0, 120) : ''}).`);
+    const err = new Error(`Claude svarte med en feil (${res.status}${detail ? ': ' + detail.slice(0, 120) : ''}).`);
+    err.status = res.status;
+    err.detail = detail;
+    throw err;
   }
   return res.json();
 }
@@ -304,6 +309,33 @@ const sourceNames = () => {
   return n.slice(0, -1).join(', ') + ' og ' + n.at(-1);
 };
 
+// Nettsteder API-et har avvist (f.eks. fordi de stenger ute Anthropics innhenting) huskes og hoppes over.
+const BLOCKED_KEY = 'fryseren.blockeddomains';
+const blockedDomains = () => { try { return JSON.parse(localStorage.getItem(BLOCKED_KEY)) || []; } catch { return []; } };
+const activeDomains = () => SOURCE_DOMAINS.filter(d => !blockedDomains().includes(d));
+
+// Sender forespørselen med nettstedene som er i bruk. Avviser API-et et nettsted,
+// fjernes det og forespørselen sendes på nytt – til slutt med bare MatPrat.
+async function callWithDomains(makeBody) {
+  let domains = activeDomains();
+  if (!domains.length) domains = ['matprat.no'];
+  for (let attempt = 0; attempt < SOURCE_DOMAINS.length + 1; attempt++) {
+    try {
+      return await callClaude(makeBody(domains));
+    } catch (err) {
+      if (err.status !== 400 || domains.length <= 1) throw err;
+      const bad = domains.find(d => err.detail?.toLowerCase().includes(d));
+      if (bad) {
+        localStorage.setItem(BLOCKED_KEY, JSON.stringify([...new Set([...blockedDomains(), bad])]));
+        domains = domains.filter(d => d !== bad);
+      } else {
+        domains = ['matprat.no']; // ukjent 400-feil: prøv med det som virket før
+      }
+    }
+  }
+  return callClaude(makeBody(domains));
+}
+
 async function aiDishes(avoid) {
   const items = selectedItems();
   const list = items.map(i => `- ${i.name} (${CAT[i.category]?.name || 'Annet'}${fmtAmount(i) ? ', ' + fmtAmount(i) : ''})`).join('\n');
@@ -333,21 +365,21 @@ async function aiDishes(avoid) {
   let container;
   let nudged = false;
   for (let round = 0; round < 5; round++) {
-    const data = await callClaude({
+    const data = await callWithDomains(domains => ({
       model: 'claude-opus-5-5',
       max_tokens: 16000,
       fallbacks: 'default',
       system: `Du er en erfaren hjemmekokk som finner middagsoppskrifter på ${sourceNames()} til en norsk husholdning. Svar alltid på norsk bokmål.`,
       output_config: { effort: 'low' }, // enkle forslag – rask respons er viktigere enn dyp resonnering
       tools: [
-        { type: 'web_search_20260318', name: 'web_search', max_uses: 4, allowed_domains: SOURCE_DOMAINS, user_location: { type: 'approximate', country: 'NO' } },
-        { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4, allowed_domains: SOURCE_DOMAINS },
+        { type: 'web_search_20260318', name: 'web_search', max_uses: 4, allowed_domains: domains, user_location: { type: 'approximate', country: 'NO' } },
+        { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4, allowed_domains: domains },
         DISH_TOOL,
       ],
       tool_choice: { type: 'auto' },
       ...(container ? { container } : {}),
       messages,
-    });
+    }));
     if (data.container?.id) container = data.container.id;
     if (data.stop_reason === 'refusal') throw new Error('Claude ville ikke lage forslag til dette.');
 

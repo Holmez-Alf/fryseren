@@ -478,3 +478,7 @@ dialog.sheet:focus { outline: none; }
 .mp-tag { color: #2f7d3a; }
 @media (prefers-color-scheme: dark) { .mp-tag { color: #7fcf8a; } }
 .empty .mp-link { margin-top: 18px; }
+
+/* Feilmelding når AI-forslag ikke kunne hentes */
+.cook-error { margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: #fff4e5; color: #8a4b00; font-size: 13px; line-height: 1.4; }
+@media (prefers-color-scheme: dark) { .cook-error { background: #3a2a12; color: #ffcf8a; } }
