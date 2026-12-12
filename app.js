@@ -304,6 +304,8 @@ function updateBadge(n) {
 /* ---------------- Ark (dialoger) ---------------- */
 function openSheet(el) {
   el.showModal();
+  // Flytt fokus til selve arket, så iPhone ikke tegner en blå ramme rundt «Lukk»
+  el.tabIndex = -1; el.focus({ preventScroll: true });
   el.querySelector('.sheet-body')?.scrollTo(0, 0);
 }
 document.querySelectorAll('dialog.sheet').forEach(d => {
@@ -577,34 +579,75 @@ function openDetail(id) {
   const st = status(item);
   const cat = CAT[item.category] || CAT.annet;
   const url = photoURL(item);
-  const facts = [
-    ['Type', `${cat.emoji} ${cat.name}`],
-    ['Antall', `${item.qty || 1} ${(item.qty || 1) === 1 ? 'pakke' : 'pakker'}`],
-    item.weight ? ['Vekt per pakke', fmtWeight(item.weight)] : null,
-    item.weight && item.qty > 1 ? ['Totalt', fmtWeight(totalWeight(item))] : null,
-    ['Frosset ned', `${fmtDate(item.frozen)} (${fmtAge(item.frozen)}${fmtAge(item.frozen) === 'i dag' ? '' : ' siden'})`],
-    ['Bør brukes innen', fmtDate(item.useBy)],
+  const qty = item.qty || 1;
+  const age = fmtAge(item.frozen);
+  // Kort dato i ruter: «10. des.», med år bare når det ikke er i år
+  const shortDate = iso => fromISO(iso).toLocaleDateString('nb-NO',
+    fromISO(iso).getFullYear() === new Date().getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+  // Hvor langt varen har kommet i holdbarheten (0–100 %)
+  const span = daysUntil(item.useBy) - daysUntil(item.frozen);
+  const used = span > 0 ? Math.min(1, Math.max(0, -daysUntil(item.frozen) / span)) : 1;
+
+  const stats = [
+    ['Antall', String(qty), qty === 1 ? 'pakke' : 'pakker'],
+    item.weight ? ['Vekt', fmtWeight(item.weight), qty > 1 ? `${fmtWeight(totalWeight(item))} totalt` : 'per pakke'] : null,
+    ['Frosset', shortDate(item.frozen), age === 'i dag' ? 'i dag' : `${age} siden`],
+  ].filter(Boolean);
+  const info = [
     item.location ? ['Plassering', item.location] : null,
     item.notes ? ['Notat', item.notes] : null,
-    item.usedAt ? ['Brukt opp', fmtDate(item.usedAt.slice(0, 10))] : null,
   ].filter(Boolean);
 
+  const icon = {
+    take: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+    used: '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
+    chev: '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+  };
+
   $('#detail-body').innerHTML = `
-    ${url ? `<img class="detail-photo" src="${url}" alt="">` : `<div class="detail-photo placeholder">${cat.emoji}</div>`}
-    <div class="detail-title">${escapeHTML(item.name)}</div>
-    <span class="pill ${st.cls}">${escapeHTML(st.text)}</span>
-    <div class="facts">${facts.map(([k, v]) => `<div class="fact"><span>${k}</span><span>${escapeHTML(v)}</span></div>`).join('')}</div>
+    <div class="d-hero">${url ? `<img src="${url}" alt="">` : `<span>${cat.emoji}</span>`}</div>
+
+    <div class="d-head">
+      <div class="d-kicker"><span class="d-kicker-emoji">${cat.emoji}</span>${escapeHTML(cat.name)}</div>
+      <h1 class="d-title">${escapeHTML(item.name)}</h1>
+    </div>
+
+    ${item.usedAt ? `
+      <div class="d-life used"><div class="d-life-top">
+        <span class="d-life-status">Brukt opp</span><span class="d-life-date">${fmtDate(item.usedAt.slice(0, 10))}</span>
+      </div></div>
+    ` : `
+      <div class="d-life ${st.cls}">
+        <div class="d-life-top">
+          <span class="d-life-status">${escapeHTML(st.text)}</span>
+          <span class="d-life-date">Bruk innen ${fmtDate(item.useBy)}</span>
+        </div>
+        <div class="d-bar"><span style="width:${Math.round(used * 100)}%"></span></div>
+      </div>
+    `}
+
+    <div class="d-stats">${stats.map(([label, value, sub]) => `
+      <div class="d-stat"><span class="d-stat-label">${label}</span><span class="d-stat-value">${escapeHTML(value)}</span><span class="d-stat-sub">${escapeHTML(sub)}</span></div>`).join('')}
+    </div>
+
+    ${info.length ? `<div class="d-info">${info.map(([k, v]) => `<div><span>${k}</span><p>${escapeHTML(v)}</p></div>`).join('')}</div>` : ''}
+
     ${item.usedAt ? `
       <button class="btn primary" id="d-restore">Legg tilbake i fryseren</button>
     ` : `
-      <button class="btn cook-btn" id="d-cook">🍳 Hva kan jeg lage med dette?</button>
-      <div class="btn-row">
-        <button class="btn" id="d-take">Ta ut noe</button>
-        <button class="btn primary" id="d-used">Brukt opp</button>
+      <button class="d-cook" id="d-cook">
+        <span class="d-cook-icon">🍳</span>
+        <span class="d-cook-text"><strong>Middagsforslag</strong><small>Hva kan jeg lage med ${escapeHTML(item.name.toLowerCase())}?</small></span>
+        ${icon.chev}
+      </button>
+      <div class="d-actions">
+        <button id="d-take">${icon.take}<span>Ta ut</span></button>
+        <button id="d-used">${icon.used}<span>Brukt opp</span></button>
+        <button id="d-calendar">${icon.bell}<span>Påminnelse</span></button>
       </div>
-      <button class="btn" id="d-calendar">📅 Påminnelse i Kalender</button>
     `}
-    <button class="btn danger" id="d-delete">Slett</button>
+    <button class="d-delete" id="d-delete">Slett vare</button>
   `;
   const body = $('#detail-body');
   body.querySelector('#d-used')?.addEventListener('click', () => markUsed(item));
@@ -821,7 +864,22 @@ $('#alert-banner').onclick = () => { filter = 'snart'; render(); window.scrollTo
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') render(); });
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    // Se etter ny versjon hver gang appen åpnes igjen
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') reg.update().catch(() => {});
+    });
+  }).catch(() => {});
+
+  // Når en ny versjon tas i bruk, last appen på nytt. Er et skjema åpent, venter vi til det lukkes.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloadPending = false;
+  const reloadWhenIdle = () => {
+    if (document.querySelector('dialog[open]')) reloadPending = true;
+    else location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadWhenIdle(); });
+  document.addEventListener('close', () => { if (reloadPending) reloadWhenIdle(); }, true);
 }
 
 load();
