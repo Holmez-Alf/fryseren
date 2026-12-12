@@ -11,10 +11,11 @@ Web-app for å holde oversikt over hva som ligger i fryseren. Laget for iPhone (
 - «Ta ut noe» (færre pakker) og «Brukt opp» (med angre-knapp)
 - Påminnelser i iPhone-kalenderen (.ics) – per vare eller alle samtidig
 - Tall på app-ikonet med antall varer som bør brukes snart (iOS 16.4+, fra hjemskjermen)
+- **Middagsforslag**: velg én eller flere råvarer, få tre forslag med bilde, trykk «Nytt utvalg» for flere, og trykk på en rett for hele oppskriften. 49 innebygde oppskrifter; med egen Claude API-nøkkel i Innstillinger lager Claude nye forslag hver gang (nøkkelen lagres bare på telefonen). Bilder hentes fra Wikipedia
 - Sikkerhetskopi: eksport/import av alt, med bilder
 - Virker uten nett etter første åpning
 
-All data lagres **bare på telefonen** (IndexedDB). Ingen server, ingen konto.
+All data lagres **bare på telefonen** (IndexedDB). Ingen server, ingen konto. Unntak: slår du på AI-forslag, sendes navnene på råvarene du velger til Anthropic når du ber om forslag.
 
 ## Filer
 | Fil | Innhold |
@@ -23,6 +24,8 @@ All data lagres **bare på telefonen** (IndexedDB). Ingen server, ingen konto.
 | `style.css` | Utseende (lys/mørk modus) |
 | `app.js` | All logikk |
 | `label.js` | Etikettlesing: tekstgjenkjenning og tolking av navn, vekt og datoer |
+| `recipes.js` | De innebygde oppskriftene |
+| `cook.js` | Middagsforslag: valg av råvarer, forslag, oppskrift, AI og bilder |
 | `sw.js` | Offline-støtte |
 | `manifest.webmanifest`, `icon*` | Navn og ikon på hjemskjermen |
 
@@ -34,4 +37,3 @@ Appen må ligge på en HTTPS-adresse (f.eks. GitHub Pages eller Netlify). Derett
 
 ## Videre planer
 - Kjøleskap: hver vare har allerede feltet `storage` (`'fryser'`), så kjøleskap kan bli en egen fane
-- Oppskriftsforslag basert på det som finnes

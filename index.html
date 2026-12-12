@@ -31,6 +31,11 @@
   </header>
 
   <main id="main">
+    <button class="cook-cta" id="cook-cta" hidden>
+      <span class="cook-cta-icon">🍳</span>
+      <span class="cook-cta-text"><strong>Hva skal vi lage?</strong><small>Få middagsforslag ut fra det du har i fryseren</small></span>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
     <button class="alert-banner" id="alert-banner" hidden></button>
     <ul class="list" id="list"></ul>
     <div class="empty" id="empty" hidden>
@@ -176,6 +181,17 @@
     </form>
   </dialog>
 
+  <!-- Middagsforslag -->
+  <dialog class="sheet" id="cook-sheet">
+    <div class="sheet-head">
+      <button type="button" class="text-btn" id="cook-back">Lukk</button>
+      <h2 id="cook-title">Hva skal vi lage?</h2>
+      <span></span>
+    </div>
+    <div class="sheet-body" id="cook-body"></div>
+    <div class="cook-footer" id="cook-footer"></div>
+  </dialog>
+
   <!-- Innstillinger -->
   <dialog class="sheet" id="settings-sheet">
     <div class="sheet-head">
@@ -201,6 +217,17 @@
       </section>
 
       <section class="group">
+        <h3>Middagsforslag med AI</h3>
+        <p class="key-status" id="s-apikey-status"></p>
+        <div class="field">
+          <label for="s-apikey">Claude API-nøkkel <span class="opt">(valgfritt)</span></label>
+          <input id="s-apikey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…">
+        </div>
+        <button type="button" class="text-btn danger small" id="s-apikey-clear" hidden>Fjern nøkkelen</button>
+        <p class="hint">Uten nøkkel får du forslag fra appens egne 49 oppskrifter. Med nøkkel lager Claude nye forslag hver gang, tilpasset akkurat det du velger. Hvert forslag koster noen øre. Nøkkelen lager du på console.anthropic.com. Den lagres bare på denne telefonen og sendes bare til Anthropic.</p>
+      </section>
+
+      <section class="group">
         <h3>Holdbarhet per type</h3>
         <p class="hint">Veiledende antall måneder i fryser (−18 °C). Endre etter egen erfaring.</p>
         <div id="s-shelf" class="shelf-list"></div>
@@ -221,5 +248,7 @@
 
   <script src="label.js"></script>
   <script src="app.js"></script>
+  <script src="recipes.js"></script>
+  <script src="cook.js"></script>
 </body>
 </html>

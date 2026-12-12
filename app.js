@@ -197,6 +197,9 @@ function render() {
     ? `${act.length} ${act.length === 1 ? 'vare' : 'varer'} · ${packs} ${packs === 1 ? 'pakke' : 'pakker'}${totalG ? ' · ' + fmtWeight(totalG) : ''}`
     : 'Ingen varer ennå';
 
+  // Knapp for middagsforslag (cook.js)
+  $('#cook-cta').hidden = !act.length || filter === 'brukt';
+
   // Varselbanner
   const banner = $('#alert-banner');
   if (soon.length && filter !== 'snart') {

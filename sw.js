@@ -1,7 +1,7 @@
 // Offline-støtte: henter alltid nyeste versjon når det er nett, og bruker lagret kopi når det ikke er det.
-const CACHE = 'fryseren-v5';
+const CACHE = 'fryseren-v6';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
-  'label.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+  'label.js', 'recipes.js', 'cook.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
