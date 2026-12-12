@@ -389,7 +389,7 @@ form.name.addEventListener('input', () => {
 
 /* ---------------- Les etikett ---------------- */
 const scan = {
-  input: $('#scan-input'), box: $('#scan-status'), bar: $('#scan-bar'), msg: $('#scan-msg'),
+  box: $('#scan-status'), bar: $('#scan-bar'), msg: $('#scan-msg'),
   details: $('#scan-details'), text: $('#scan-text'),
 };
 function resetScan() {
@@ -429,23 +429,6 @@ async function readLabel(source) {
   }
 }
 
-// Knappen leser bildet som allerede er tatt; uten bilde åpnes kameraet
-$('#scan-btn').onclick = () => {
-  if (draftPhoto) readLabel(draftSource || draftPhoto);
-  else scan.input.click();
-};
-
-// Eget bilde av etiketten (f.eks. baksiden av pakken)
-scan.input.addEventListener('change', async () => {
-  const file = scan.input.files[0];
-  scan.input.value = '';
-  if (!file) return;
-  // Bruk etikettbildet som varebilde hvis det ikke finnes et fra før
-  if (!draftPhoto) {
-    try { showPhoto(await shrinkImage(file), file); } catch { /* lesingen under gir feilmelding */ }
-  }
-  readLabel(file);
-});
 
 function applyLabel(info) {
   const found = [];
@@ -502,42 +485,32 @@ function applyLabel(info) {
   }
 }
 
-let draftSource = null; // originalfilen (full oppløsning) til bildet som nettopp ble tatt
-
-function showPhoto(blob, original = null) {
+function showPhoto(blob) {
   draftPhoto = blob;
-  draftSource = original;
-  $('#scan-btn-text').textContent = blob ? 'Les teksten i bildet' : 'Ta bilde av etiketten';
-  $('#scan-other').hidden = !blob;
   if (form.preview.src.startsWith('blob:')) URL.revokeObjectURL(form.preview.src);
-  if (blob) {
-    form.preview.src = URL.createObjectURL(blob);
-    form.preview.hidden = false;
-    form.hint.hidden = true;
-    form.pick.classList.add('has-photo');
-    form.remove.hidden = false;
-  } else {
-    form.preview.removeAttribute('src');
-    form.preview.hidden = true;
-    form.hint.hidden = false;
-    form.pick.classList.remove('has-photo');
-    form.remove.hidden = true;
-  }
+  form.preview.hidden = !blob;
+  form.hint.hidden = !!blob;
+  form.pick.classList.toggle('has-photo', !!blob);
+  form.remove.hidden = !blob;
+  $('#photo-change').hidden = !blob;
+  if (blob) form.preview.src = URL.createObjectURL(blob);
+  else form.preview.removeAttribute('src');
 }
+// Ett bilde gjør alt: det blir varebildet, og teksten i det leses automatisk.
+// Lesingen fyller bare tomme felt, så det du har skrevet selv blir stående.
 form.photoInput.addEventListener('change', async () => {
   const file = form.photoInput.files[0];
   form.photoInput.value = '';
   if (!file) return;
   try {
-    showPhoto(await shrinkImage(file), file);
+    showPhoto(await shrinkImage(file));
   } catch {
     toast('Klarte ikke å lese bildet');
     return;
   }
-  // Les teksten i bildet automatisk for nye varer (fyller bare tomme felt)
-  if (!editing) readLabel(file);
+  readLabel(file);
 });
-form.remove.onclick = () => showPhoto(null);
+form.remove.onclick = () => { showPhoto(null); resetScan(); scanToken++; };
 
 function openEditor(item = null) {
   editing = item;

@@ -53,22 +53,27 @@
         <button type="submit" class="text-btn strong">Lagre</button>
       </div>
       <div class="sheet-body">
-        <label class="photo-pick" id="photo-pick">
-          <input type="file" accept="image/*" id="photo-input" hidden>
-          <img id="photo-preview" alt="" hidden>
-          <span class="photo-hint" id="photo-hint">
-            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            Ta bilde eller velg fra album
-          </span>
-        </label>
-        <button type="button" class="text-btn danger small" id="photo-remove" hidden>Fjern bilde</button>
-
-        <button type="button" class="btn scan-btn" id="scan-btn">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6"/></svg>
-          <span id="scan-btn-text">Ta bilde av etiketten</span>
-        </button>
-        <label class="text-btn small scan-other" for="scan-input" id="scan-other" hidden>Eller ta et eget bilde av etiketten</label>
-        <input type="file" accept="image/*" id="scan-input" hidden>
+        <!-- Ett bildefelt: trykk for å ta bilde. Teksten i bildet leses automatisk. -->
+        <div class="photo-wrap">
+          <label class="photo-pick" id="photo-pick">
+            <input type="file" accept="image/*" id="photo-input" hidden>
+            <img id="photo-preview" alt="" hidden>
+            <span class="photo-hint" id="photo-hint">
+              <span class="photo-icon">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </span>
+              <strong>Ta bilde</strong>
+              <small>Av varen eller etiketten. Teksten leses automatisk.</small>
+            </span>
+          </label>
+          <label for="photo-input" class="photo-chip" id="photo-change" hidden>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Nytt bilde
+          </label>
+          <button type="button" class="photo-x" id="photo-remove" aria-label="Fjern bilde" hidden>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
         <div class="scan-status" id="scan-status" hidden>
           <div class="bar"><span id="scan-bar"></span></div>
           <p id="scan-msg"></p>
