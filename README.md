@@ -11,7 +11,7 @@ Web-app for å holde oversikt over hva som ligger i fryseren. Laget for iPhone (
 - «Ta ut noe» (færre pakker) og «Brukt opp» (med angre-knapp)
 - Påminnelser i iPhone-kalenderen (.ics) – per vare eller alle samtidig
 - Tall på app-ikonet med antall varer som bør brukes snart (iOS 16.4+, fra hjemskjermen)
-- **Middagsforslag**: velg én eller flere råvarer, få tre forslag med bilde, trykk «Nytt utvalg» for flere, og trykk på en rett for hele oppskriften. 49 innebygde oppskrifter; med egen Claude API-nøkkel i Innstillinger lager Claude nye forslag hver gang (nøkkelen lagres bare på telefonen). Bilder hentes fra Wikipedia
+- **Middagsforslag**: velg én eller flere råvarer, få tre forslag med bilde, trykk «Nytt utvalg» for flere, og trykk på en rett for hele oppskriften. 49 innebygde oppskrifter; med egen Claude API-nøkkel i Innstillinger leter Claude på matprat.no etter tre ekte oppskrifter med lenke til hele oppskriften (nøkkelen lagres bare på telefonen). Alle forslag har også lenke til søk på MatPrat. Bilder hentes fra Wikipedia
 - Sikkerhetskopi: eksport/import av alt, med bilder
 - Virker uten nett etter første åpning
 

@@ -465,3 +465,16 @@ dialog.sheet:focus { outline: none; }
   color: var(--bad); font-size: 15px; font-weight: 500;
 }
 .d-kicker-emoji { margin-right: 6px; letter-spacing: 0; }
+
+/* MatPrat-lenker */
+.mp-link {
+  display: flex; justify-content: center; align-items: center; gap: 6px; margin: 14px 0 0; padding: 12px 14px;
+  border-radius: 14px; background: var(--surface); box-shadow: var(--shadow);
+  color: #2f7d3a; font-weight: 600; font-size: 15px; text-decoration: none; text-align: center;
+}
+.mp-link span { font-size: 14px; }
+.mp-link.main { margin: 0 0 6px; background: #2f7d3a; color: #fff; box-shadow: none; }
+@media (prefers-color-scheme: dark) { .mp-link { color: #7fcf8a; } .mp-link.main { background: #3f9a4c; color: #fff; } }
+.mp-tag { color: #2f7d3a; }
+@media (prefers-color-scheme: dark) { .mp-tag { color: #7fcf8a; } }
+.empty .mp-link { margin-top: 18px; }

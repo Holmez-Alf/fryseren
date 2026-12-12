@@ -95,6 +95,10 @@ function renderPickFooter() {
 }
 
 /* ---------------- 2. Tre forslag ---------------- */
+const matpratSearchURL = q => 'https://www.matprat.no/sok?category=recipes&sort=relevant&searchFor=' + encodeURIComponent(q);
+const matpratLink = (q, label) =>
+  `<a class="mp-link" href="${matpratSearchURL(q)}" target="_blank" rel="noopener">${escapeHTML(label)}<span aria-hidden="true">↗</span></a>`;
+
 async function findDishes() {
   const token = ++cook.token;
   const useAI = !!getApiKey();
@@ -119,7 +123,7 @@ async function findDishes() {
 function showLoading(ai) {
   setView('results', 'Forslag', 'Råvarer');
   cook.body.innerHTML = `
-    <p class="cook-lead">${ai ? 'Claude setter sammen tre forslag til deg …' : 'Finner forslag …'}</p>
+    <p class="cook-lead">${ai ? 'Claude leter på MatPrat etter tre retter til deg … Det kan ta et halvt minutt.' : 'Finner forslag …'}</p>
     ${'<div class="dish-card skeleton"><div class="dish-img"></div><div class="dish-text"><span></span><span></span></div></div>'.repeat(3)}`;
   cook.footer.innerHTML = '';
 }
@@ -129,7 +133,8 @@ function showResults() {
   setView('results', 'Forslag', 'Råvarer');
   if (!cook.dishes.length) {
     cook.body.innerHTML = `<div class="empty"><div class="empty-icon">🤔</div><p class="empty-title">Fant ingen retter</p>
-      <p class="empty-text">Appens oppskrifter passer ikke til ${escapeHTML(listNames(names))}. Prøv andre råvarer${getApiKey() ? '' : ', eller legg inn en API-nøkkel i Innstillinger for AI-forslag'}.</p></div>`;
+      <p class="empty-text">Appens oppskrifter passer ikke til ${escapeHTML(listNames(names))}. Prøv andre råvarer${getApiKey() ? '' : ', eller legg inn en API-nøkkel i Innstillinger for AI-forslag'}.</p>
+      ${matpratLink(names.join(' '), `Søk etter ${listNames(names)} på MatPrat`)}</div>`;
     cook.footer.innerHTML = `<button type="button" class="btn" id="cook-change">Endre råvarer</button>`;
     $('#cook-change').onclick = showPick;
     return;
@@ -142,10 +147,11 @@ function showResults() {
         <div class="dish-text">
           <span class="dish-name">${escapeHTML(d.name)}</span>
           <span class="dish-desc">${escapeHTML(d.desc)}</span>
-          <span class="dish-meta">⏱ ${escapeHTML(d.time)}${d.usesNames?.length ? ` · Bruker ${escapeHTML(listNames(d.usesNames))}` : ''}</span>
+          <span class="dish-meta">⏱ ${escapeHTML(d.time)}${d.usesNames?.length ? ` · Bruker ${escapeHTML(listNames(d.usesNames))}` : ''}${d.url ? ' · <span class="mp-tag">MatPrat</span>' : ''}</span>
         </div>
       </button>`).join('')}
-    <p class="cook-source">${cook.source === 'ai' ? '✨ Forslag laget av Claude' : '📖 Fra appens oppskrifter'} · Bilder fra Wikipedia</p>`;
+    ${matpratLink(names.join(' '), `Flere oppskrifter med ${listNames(names)} på MatPrat`)}
+    <p class="cook-source">${cook.source === 'ai' ? (cook.dishes.some(d => d.url) ? '✨ Valgt av Claude fra MatPrat' : '✨ Forslag laget av Claude') : '📖 Fra appens oppskrifter'} · Bilder fra Wikipedia</p>`;
   cook.body.querySelectorAll('.dish-card').forEach(b => b.onclick = () => showRecipe(cook.dishes[+b.dataset.i]));
   loadImages(cook.body);
   cook.footer.innerHTML = `<button type="button" class="btn primary" id="cook-more">🔄 Nytt utvalg</button>`;
@@ -165,11 +171,15 @@ function showRecipe(dish) {
     <div class="dish-img hero" data-img="${dish.img === false ? '' : escapeHTML(dish.img || dish.name)}"><span>${dish.emoji || '🍽️'}</span></div>
     <h2 class="recipe-title">${escapeHTML(dish.name)}</h2>
     <p class="recipe-desc">${escapeHTML(dish.desc)}</p>
-    <p class="recipe-meta">⏱ ${escapeHTML(dish.time)} · 4 porsjoner</p>
+    <p class="recipe-meta">⏱ ${escapeHTML(dish.time)}${dish.url ? '' : ' · 4 porsjoner'}</p>
+    ${dish.url
+      ? `<a class="mp-link main" href="${escapeHTML(dish.url)}" target="_blank" rel="noopener">Les hele oppskriften på MatPrat<span aria-hidden="true">↗</span></a>`
+      : ''}
     <h3 class="recipe-h">Ingredienser</h3>
     <ul class="recipe-ing">${dish.ingredients.map(ing => `<li class="${fromFreezer(ing) ? 'have' : ''}">${escapeHTML(ing)}${fromFreezer(ing) ? '<span class="have-tag">❄️ I fryseren</span>' : ''}</li>`).join('')}</ul>
     <h3 class="recipe-h">Slik gjør du</h3>
-    <ol class="recipe-steps">${dish.steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol>`;
+    <ol class="recipe-steps">${dish.steps.map(s => `<li>${escapeHTML(s)}</li>`).join('')}</ol>
+    ${dish.url ? '' : matpratLink(dish.name, `Lignende oppskrifter på MatPrat`)}`;
   loadImages(cook.body);
   cook.footer.innerHTML = '';
 }
@@ -195,54 +205,42 @@ function localDishes() {
   }));
 }
 
-/* ---------------- AI (Claude) ---------------- */
-const DISH_SCHEMA = {
-  type: 'object',
-  properties: {
-    retter: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          navn: { type: 'string' },
-          beskrivelse: { type: 'string' },
-          tid: { type: 'string' },
-          emoji: { type: 'string' },
-          bildesok: { type: 'string' },
-          bruker: { type: 'array', items: { type: 'string' } },
-          ingredienser: { type: 'array', items: { type: 'string' } },
-          fremgangsmate: { type: 'array', items: { type: 'string' } },
+/* ---------------- AI (Claude) med oppskrifter fra MatPrat ---------------- */
+// Claude søker på matprat.no, velger tre ekte oppskrifter og leverer dem gjennom verktøyet «vis_forslag».
+// Et eget verktøy (i stedet for JSON-svar) fordi nettsøk legger kildehenvisninger i vanlig tekst.
+const DISH_TOOL = {
+  name: 'vis_forslag',
+  description: 'Viser de tre middagsforslagene i appen. Kall dette én gang til slutt, med nøyaktig tre retter.',
+  strict: true,
+  input_schema: {
+    type: 'object',
+    properties: {
+      retter: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            navn: { type: 'string' },
+            beskrivelse: { type: 'string' },
+            tid: { type: 'string' },
+            emoji: { type: 'string' },
+            bildesok: { type: 'string' },
+            matprat_url: { type: 'string' },
+            bruker: { type: 'array', items: { type: 'string' } },
+            ingredienser: { type: 'array', items: { type: 'string' } },
+            fremgangsmate: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['navn', 'beskrivelse', 'tid', 'emoji', 'bildesok', 'matprat_url', 'bruker', 'ingredienser', 'fremgangsmate'],
+          additionalProperties: false,
         },
-        required: ['navn', 'beskrivelse', 'tid', 'emoji', 'bildesok', 'bruker', 'ingredienser', 'fremgangsmate'],
-        additionalProperties: false,
       },
     },
+    required: ['retter'],
+    additionalProperties: false,
   },
-  required: ['retter'],
-  additionalProperties: false,
 };
 
-async function aiDishes(avoid) {
-  const items = selectedItems();
-  const list = items.map(i => `- ${i.name} (${CAT[i.category]?.name || 'Annet'}${fmtAmount(i) ? ', ' + fmtAmount(i) : ''})`).join('\n');
-  const prompt = [
-    'Jeg har disse råvarene i fryseren og vil lage middag:',
-    list,
-    '',
-    'Foreslå tre ulike retter der minst én av disse råvarene er en hovedingrediens. Rettene skal være realistiske for en vanlig hverdag hjemme, for 4 porsjoner, og gjerne variere i stil og tilberedning. Vanlige basisvarer (løk, hvitløk, krydder, olje, smør, melk, fløte, egg, mel, pasta, ris, poteter) kan regnes som tilgjengelige.',
-    avoid.length ? `Ikke foreslå disse, dem har jeg allerede sett: ${avoid.join(', ')}.` : '',
-    '',
-    'For hver rett:',
-    '- navn: rettens navn på norsk',
-    '- beskrivelse: én kort setning, høyst 15 ord',
-    '- tid: total tid, f.eks. «30 min»',
-    '- emoji: én emoji som passer til retten',
-    '- bildesok: rettens vanlige navn på engelsk, slik det heter på engelsk Wikipedia (brukes til å finne et bilde)',
-    '- bruker: hvilke av mine råvarer retten bruker, skrevet nøyaktig slik jeg skrev dem',
-    '- ingredienser: liste med mengder',
-    '- fremgangsmate: 4–7 korte steg',
-  ].filter(Boolean).join('\n');
-
+async function callClaude(body) {
   let res;
   try {
     res = await fetch('https://api.anthropic.com/v1/messages', {
@@ -256,44 +254,94 @@ async function aiDishes(avoid) {
         // Hvis modellen avslår en forespørsel, prøver API-et automatisk en reservemodell.
         'anthropic-beta': 'server-side-fallback-2026-07-01',
       },
-      body: JSON.stringify({
-        model: 'claude-opus-5-5',
-        max_tokens: 16000,
-        fallbacks: 'default',
-        system: 'Du er en erfaren hjemmekokk som foreslår hverdagsmiddager til en norsk husholdning. Svar alltid på norsk bokmål.',
-        output_config: {
-          effort: 'low', // enkle forslag – rask respons er viktigere enn dyp resonnering
-          format: { type: 'json_schema', schema: DISH_SCHEMA },
-        },
-        messages: [{ role: 'user', content: prompt }],
-      }),
+      body: JSON.stringify(body),
     });
   } catch {
     throw new Error('Fikk ikke kontakt med Claude (sjekk nettet).');
   }
-
   if (!res.ok) {
     if (res.status === 401) throw new Error('API-nøkkelen ble ikke godtatt.');
     if (res.status === 402 || res.status === 403) throw new Error('API-kontoen mangler kreditt eller tilgang.');
     if (res.status === 429) throw new Error('For mange forespørsler akkurat nå.');
     if (res.status >= 500) throw new Error('Claude er opptatt akkurat nå.');
-    throw new Error(`Claude svarte med en feil (${res.status}).`);
+    const detail = await res.json().then(d => d?.error?.message || '').catch(() => '');
+    throw new Error(`Claude svarte med en feil (${res.status}${detail ? ': ' + detail.slice(0, 120) : ''}).`);
   }
-  const data = await res.json();
-  if (data.stop_reason === 'refusal') throw new Error('Claude ville ikke lage forslag til dette.');
-  if (data.stop_reason === 'max_tokens') throw new Error('Svaret fra Claude ble for langt.');
-  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-  let parsed;
-  try { parsed = JSON.parse(text); } catch { throw new Error('Forstod ikke svaret fra Claude.'); }
-  const retter = Array.isArray(parsed.retter) ? parsed.retter.slice(0, 3) : [];
-  if (!retter.length) throw new Error('Claude fant ingen retter.');
-  return retter.map(r => ({
-    name: String(r.navn), desc: String(r.beskrivelse), time: String(r.tid), emoji: String(r.emoji || '🍽️'),
-    img: String(r.bildesok || r.navn),
-    usesNames: (r.bruker || []).map(String),
-    ingredients: (r.ingredienser || []).map(String),
-    steps: (r.fremgangsmate || []).map(String),
-  }));
+  return res.json();
+}
+
+// Bare ekte MatPrat-adresser blir til lenker
+const cleanMatpratURL = u => /^https:\/\/(www\.)?matprat\.no\/[^\s"'<>]*$/i.test(String(u || '').trim()) ? String(u).trim() : '';
+
+async function aiDishes(avoid) {
+  const items = selectedItems();
+  const list = items.map(i => `- ${i.name} (${CAT[i.category]?.name || 'Annet'}${fmtAmount(i) ? ', ' + fmtAmount(i) : ''})`).join('\n');
+  const prompt = [
+    'Jeg har disse råvarene i fryseren og vil lage middag:',
+    list,
+    '',
+    'Finn tre ulike oppskrifter på matprat.no der minst én av disse råvarene er en hovedingrediens. Søk på MatPrat, og åpne oppskriftssidene for å få med riktige ingredienser og mengder. Velg realistiske hverdagsretter som gjerne varierer i stil og tilberedning. Vanlige basisvarer (løk, hvitløk, krydder, olje, smør, melk, fløte, egg, mel, pasta, ris, poteter) kan regnes som tilgjengelige.',
+    'Finner du ikke tre gode treff på MatPrat, fyll opp med egne forslag og la matprat_url være tom for dem.',
+    avoid.length ? `Ikke foreslå disse, dem har jeg allerede sett: ${avoid.join(', ')}.` : '',
+    '',
+    'Kall til slutt verktøyet vis_forslag med de tre rettene. For hver rett:',
+    '- navn: rettens navn på norsk, slik MatPrat kaller den',
+    '- beskrivelse: én kort setning med egne ord, høyst 15 ord',
+    '- tid: total tid, f.eks. «30 min»',
+    '- emoji: én emoji som passer til retten',
+    '- bildesok: rettens vanlige navn på engelsk, slik det heter på engelsk Wikipedia (brukes til å finne et bilde)',
+    '- matprat_url: full adresse til oppskriften på matprat.no, eller tom tekst',
+    '- bruker: hvilke av mine råvarer retten bruker, skrevet nøyaktig slik jeg skrev dem',
+    '- ingredienser: ingrediensliste med mengder, slik oppskriften oppgir dem',
+    '- fremgangsmate: 4–7 korte steg skrevet med egne ord (ikke kopier teksten fra MatPrat)',
+  ].filter(Boolean).join('\n');
+
+  const messages = [{ role: 'user', content: prompt }];
+  let container;
+  let nudged = false;
+  for (let round = 0; round < 5; round++) {
+    const data = await callClaude({
+      model: 'claude-opus-5-5',
+      max_tokens: 16000,
+      fallbacks: 'default',
+      system: 'Du er en erfaren hjemmekokk som finner hverdagsmiddager på MatPrat (matprat.no) til en norsk husholdning. Svar alltid på norsk bokmål.',
+      output_config: { effort: 'low' }, // enkle forslag – rask respons er viktigere enn dyp resonnering
+      tools: [
+        { type: 'web_search_20260318', name: 'web_search', max_uses: 4, allowed_domains: ['matprat.no'], user_location: { type: 'approximate', country: 'NO' } },
+        { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4, allowed_domains: ['matprat.no'] },
+        DISH_TOOL,
+      ],
+      tool_choice: { type: 'auto' },
+      ...(container ? { container } : {}),
+      messages,
+    });
+    if (data.container?.id) container = data.container.id;
+    if (data.stop_reason === 'refusal') throw new Error('Claude ville ikke lage forslag til dette.');
+
+    const call = (data.content || []).find(b => b.type === 'tool_use' && b.name === DISH_TOOL.name);
+    if (call) {
+      const retter = Array.isArray(call.input?.retter) ? call.input.retter.slice(0, 3) : [];
+      if (!retter.length) throw new Error('Claude fant ingen retter.');
+      return retter.map(r => ({
+        name: String(r.navn), desc: String(r.beskrivelse), time: String(r.tid), emoji: String(r.emoji || '🍽️'),
+        img: String(r.bildesok || r.navn),
+        url: cleanMatpratURL(r.matprat_url),
+        usesNames: (r.bruker || []).map(String),
+        ingredients: (r.ingredienser || []).map(String),
+        steps: (r.fremgangsmate || []).map(String),
+      }));
+    }
+    if (data.stop_reason === 'max_tokens') throw new Error('Svaret fra Claude ble for langt.');
+
+    // Søket tok en pause (pause_turn): send svaret tilbake uendret, så fortsetter Claude der den slapp.
+    messages.push({ role: 'assistant', content: data.content });
+    if (data.stop_reason !== 'pause_turn') {
+      if (nudged) break;
+      nudged = true;
+      messages.push({ role: 'user', content: 'Kall vis_forslag med de tre rettene nå.' });
+    }
+  }
+  throw new Error('Claude ble ikke ferdig med forslagene.');
 }
 
 /* ---------------- Bilder fra Wikipedia ---------------- */
